@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -33,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameMillis
@@ -103,6 +105,10 @@ fun FlClashDock(selected: Int, onSelect: (Int) -> Unit) {
     val bottomMargin = maxOf(21.dp, navInset)
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
+    // pointerInput(Unit) never restarts, so it must read the LATEST selection
+    // through this delegate; capturing `selected` directly would freeze the
+    // value from the first composition and break taps back to that page.
+    val currentSelected by rememberUpdatedState(selected)
 
     val lens = remember { Animatable(selected.toFloat()) }
     val lift = remember { Animatable(0f) }
@@ -353,7 +359,7 @@ fun FlClashDock(selected: Int, onSelect: (Int) -> Unit) {
                                     )
                                 }
                                 pressedIndex = null
-                                if (commitIndex != selected) {
+                                if (commitIndex != currentSelected) {
                                     onSelect(commitIndex)
                                 }
                                 // The lens stays lifted until it has fully
@@ -414,7 +420,11 @@ fun FlClashDock(selected: Int, onSelect: (Int) -> Unit) {
                         Box(
                             modifier = Modifier
                                 .offset(x = -lensLeft, y = -lensTop)
-                                .size(barWidth, 62.dp)
+                                // requiredSize, not size: as a child of the
+                                // lens-sized box, a plain size() would be
+                                // coerced down to the lens width and squash
+                                // the row (ghosting / wrapped labels).
+                                .requiredSize(barWidth, 62.dp)
                                 .graphicsLayer {
                                     scaleX = 1f + 0.16f * liftNow
                                     scaleY = 1f + 0.16f * liftNow

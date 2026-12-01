@@ -64,12 +64,12 @@ jobs:
       - name: Publish APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.1
-          name: VideoX v1.3.1（Build #${{ github.run_number }}）
+          tag_name: v1.3.2
+          name: VideoX v1.3.2（Build #${{ github.run_number }}）
           body: |
-            VideoX Android v1.3.1：底栏改为 FlClash 悬浮坞。
-            - 底部导航换成 FlClash 式悬浮坞（唯一外观）：胶囊悬浮，选中镜片可按压、拖动、甩动，带弹性果冻物理；中等强度玻璃磨砂
-            - 删除设置里的「底栏外观」自定义（样式切换与底板颜色）
+            VideoX Android v1.3.2：修复 FlClash 悬浮坞的两个问题。
+            - 修复点按某个页签无法跳页的问题（点回第一个页签无反应）
+            - 修复镜片下图标和文字重影、文字被挤成竖排的问题
             构建编号：${{ github.run_number }}
           files: app/build/outputs/apk/release/app-release.apk
           prerelease: false
