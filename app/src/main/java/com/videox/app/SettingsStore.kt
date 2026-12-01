@@ -18,22 +18,12 @@ object SettingsStore {
     private const val KEY_SAVE_TO_GALLERY = "save_to_gallery"
     private const val KEY_AUTO_CLIPBOARD = "auto_clipboard"
     private const val KEY_WIFI_ONLY = "wifi_only"
-    private const val KEY_NAV_STYLE = "nav_style"
-    private const val KEY_NAV_BOARD_COLOR = "nav_board_color"
     private const val KEY_PARSE_API = "parse_api"
     private const val KEY_VIDEO_DEST = "video_dest"
     private const val KEY_IMAGE_DEST = "image_dest"
     private const val KEY_MUSIC_DEST = "music_dest"
 
     val DefaultAccent = Color(0xFF62E6A2)
-
-    // 底栏样式：0 = 有底板（自定义颜色），1 = 无底板悬浮，2 = 跟随系统深浅
-    const val NAV_STYLE_BOARD = 0
-    const val NAV_STYLE_FLOATING = 1
-    const val NAV_STYLE_SYSTEM = 2
-    const val NAV_STYLE_DOCK = 3
-
-    val DefaultNavBoardColor = Color(0xFF202820)
 
     // 下载位置编码：0 = 媒体库/VideoX，1 = 下载目录，2 = 下载目录/VideoX，3 = DCIM/VideoX
     const val DEST_MEDIA = 0
@@ -86,33 +76,6 @@ object SettingsStore {
     fun setWifiOnly(context: Context, value: Boolean) {
         prefs(context).edit()
             .putBoolean(KEY_WIFI_ONLY, value)
-            .apply()
-    }
-
-    // ===== 底栏外观 =====
-
-    fun navStyle(context: Context): Int {
-        // 默认“跟随系统”（用户 2026-11-06 定，2026-12-01 重申）；FlClash 坞为可选样式
-        return prefs(context).getInt(KEY_NAV_STYLE, NAV_STYLE_SYSTEM)
-    }
-
-    fun setNavStyle(context: Context, value: Int) {
-        prefs(context).edit()
-            .putInt(KEY_NAV_STYLE, value)
-            .apply()
-    }
-
-    fun navBoardColor(context: Context): Color {
-        val argb = prefs(context).getInt(
-            KEY_NAV_BOARD_COLOR,
-            DefaultNavBoardColor.toArgb()
-        )
-        return Color(argb)
-    }
-
-    fun setNavBoardColor(context: Context, color: Color) {
-        prefs(context).edit()
-            .putInt(KEY_NAV_BOARD_COLOR, color.toArgb())
             .apply()
     }
 

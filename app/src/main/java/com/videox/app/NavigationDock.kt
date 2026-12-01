@@ -186,8 +186,12 @@ fun FlClashDock(selected: Int, onSelect: (Int) -> Unit) {
         val lensTop = pad + (54.dp - lensH) / 2
 
         // VideoX palette: board = SurfaceGlass, lens = SurfaceInner.
-        val barColor = if (dark) Color(0xFF1C241F) else Color.White
-        val lensBase = if (dark) Color(0xFF252E28) else Color(0xFFE6EDE7)
+        // 玻璃感：中等强度半透明磨砂（用户 2026-12-01 指定，写死不提供调节）：
+        // 底板约 78% 不透明，镜片约 88%，描边略加强勾出玻璃边缘。
+        val barColor = if (dark) Color(0xFF1C241F).copy(alpha = 0.78f)
+            else Color.White.copy(alpha = 0.78f)
+        val lensBase = if (dark) Color(0xFF252E28).copy(alpha = 0.88f)
+            else Color(0xFFE6EDE7).copy(alpha = 0.88f)
         val onSurface = TextMain
         val wash = 0.08f * liftNow
         val lensColor = Color(
@@ -385,7 +389,7 @@ fun FlClashDock(selected: Int, onSelect: (Int) -> Unit) {
                         .border(
                             1.dp,
                             (if (dark) Color.White else Color.Black)
-                                .copy(alpha = 0.06f),
+                                .copy(alpha = 0.12f),
                             CircleShape
                         )
                 ) {

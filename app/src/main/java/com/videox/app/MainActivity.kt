@@ -68,13 +68,6 @@ internal val SurfaceInner: Color
 internal val AccentColorState =
     mutableStateOf(SettingsStore.DefaultAccent)
 
-// 底栏外观（启动时从 SettingsStore 恢复，设置页修改时同步更新）
-internal val NavStyleState =
-    mutableStateOf(SettingsStore.NAV_STYLE_SYSTEM)
-
-internal val NavBoardColorState =
-    mutableStateOf(SettingsStore.DefaultNavBoardColor)
-
 // 当前选中的解析接口（启动时从 SettingsStore 恢复，设置页修改时同步更新）
 internal val ParseApiState =
     mutableStateOf(SettingsStore.PARSE_API_1)
@@ -102,10 +95,6 @@ class MainActivity : ComponentActivity() {
 
         // 恢复用户上次选择的主题颜色
         AccentColorState.value = SettingsStore.accentColor(this)
-
-        // 恢复底栏外观设置
-        NavStyleState.value = SettingsStore.navStyle(this)
-        NavBoardColorState.value = SettingsStore.navBoardColor(this)
 
         // 恢复解析接口选择
         ParseApiState.value = SettingsStore.parseApi(this)
@@ -378,7 +367,7 @@ fun TabPill(
     }
 }
 
-// 底部导航（两种形态：共享底板的胶囊栏，或三个按钮各自悬浮；点按带震动反馈）
+// 底部导航：FlClash 悬浮坞（prism_ui NavigationDock 移植），唯一外观，不提供自定义样式
 @Composable
 fun BottomNavigationBar(
     pagePosition: Float,
@@ -390,238 +379,8 @@ fun BottomNavigationBar(
         .roundToInt()
         .coerceIn(0, 2)
 
-    val haptic = LocalHapticFeedback.current
-
-    fun select(page: Int) {
-
-        haptic.performHapticFeedback(
-            HapticFeedbackType.LongPress
-        )
-
-        onPageChange(page)
-    }
-
-    val navItems = listOf(
-        Triple("解析", Icons.Filled.Link, 0),
-        Triple("下载", Icons.Filled.Download, 1),
-        Triple("设置", Icons.Filled.Settings, 2)
+    FlClashDock(
+        selected = selectedPage,
+        onSelect = { page -> onPageChange(page) }
     )
-
-    if (NavStyleState.value == SettingsStore.NAV_STYLE_DOCK) {
-
-        // FlClash 悬浮坞（prism_ui NavigationDock 移植）：自带边距，不用外层 modifier
-        FlClashDock(
-            selected = selectedPage,
-            onSelect = { page -> onPageChange(page) }
-        )
-
-        return
-    }
-
-    if (NavStyleState.value == SettingsStore.NAV_STYLE_FLOATING) {
-
-        // 无底板：三个按钮各自带一个小胶囊底，直接悬浮在页面上
-        Row(
-            modifier = modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-
-            navItems.forEach { (text, icon, page) ->
-
-                val selected = selectedPage == page
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(52.dp)
-                        .background(
-                            if (selected) {
-                                AccentColorState.value.copy(alpha = 0.30f)
-                            } else {
-                                // 未选中也用近实色小底，避免滚动内容透出显乱
-                                SurfaceGlass.copy(alpha = 0.95f)
-                            },
-                            RoundedCornerShape(percent = 50)
-                        )
-                        .border(
-                            1.dp,
-                            if (selected) {
-                                AccentColorState.value.copy(alpha = 0.45f)
-                            } else {
-                                Color.Transparent
-                            },
-                            RoundedCornerShape(percent = 50)
-                        )
-                        // 裁成胶囊形作保险，并关掉水波纹：点击时不画任何高亮
-                        .clip(RoundedCornerShape(percent = 50))
-                        .clickable(
-                            indication = null,
-                            interactionSource = remember {
-                                MutableInteractionSource()
-                            }
-                        ) {
-                            select(page)
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-
-                    NavItemContent(
-                        text = text,
-                        icon = icon,
-                        selected = selected
-                    )
-                }
-            }
-        }
-
-        return
-    }
-
-    // 有底板：颜色可自定义，或跟随系统深浅
-    val boardColor = if (
-        NavStyleState.value == SettingsStore.NAV_STYLE_SYSTEM
-    ) {
-        if (AppDarkState.value) {
-            Color(0xFF202820)
-        } else {
-            Color(0xFFFFFFFF)
-        }
-    } else {
-        NavBoardColorState.value
-    }
-
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .border(
-                1.dp,
-                if (AppDarkState.value) {
-                    Color.White.copy(alpha = 0.16f)
-                } else {
-                    Color.Black.copy(alpha = 0.10f)
-                },
-                RoundedCornerShape(percent = 50)
-            ),
-        shape = RoundedCornerShape(percent = 50),
-        colors = CardDefaults.cardColors(
-            containerColor = boardColor.copy(alpha = 0.95f)
-        ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 10.dp
-        )
-    ) {
-
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(6.dp)
-                .height(52.dp)
-        ) {
-
-            val itemWidth = maxWidth / 3
-
-            Box(
-                modifier = Modifier
-                    .offset(x = itemWidth * pagePosition)
-                    .width(itemWidth)
-                    .fillMaxHeight()
-                    .background(
-                        AccentColorState.value.copy(alpha = 0.30f),
-                        RoundedCornerShape(percent = 50)
-                    )
-                    .border(
-                        1.dp,
-                        AccentColorState.value.copy(alpha = 0.45f),
-                        RoundedCornerShape(percent = 50)
-                    )
-            )
-
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-
-                navItems.forEach { (text, icon, page) ->
-
-                    NavigationItem(
-                        text = text,
-                        icon = icon,
-                        selected = selectedPage == page,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        select(page)
-                    }
-                }
-            }
-        }
-    }
-}
-
-// 导航项目内容（图标 + 文字）
-@Composable
-fun NavItemContent(
-    text: String,
-    icon: ImageVector,
-    selected: Boolean
-) {
-
-    val contentColor = if (selected) {
-        AccentColorState.value
-    } else {
-        TextMuted
-    }
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-
-        Icon(
-            imageVector = icon,
-            contentDescription = text,
-            tint = contentColor,
-            modifier = Modifier.size(19.dp)
-        )
-
-        Spacer(Modifier.width(5.dp))
-
-        Text(
-            text,
-            color = contentColor,
-            fontSize = 15.sp
-        )
-    }
-}
-
-// 导航项目
-@Composable
-fun NavigationItem(
-    text: String,
-    icon: ImageVector,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-
-    Box(
-        modifier = modifier
-            .fillMaxHeight()
-            // 裁成胶囊形作保险，并关掉水波纹：点击时不画任何高亮
-            .clip(RoundedCornerShape(percent = 50))
-            .clickable(
-                indication = null,
-                interactionSource = remember {
-                    MutableInteractionSource()
-                }
-            ) {
-                onClick()
-            },
-        contentAlignment = Alignment.Center
-    ) {
-
-        NavItemContent(
-            text = text,
-            icon = icon,
-            selected = selected
-        )
-    }
 }
