@@ -407,6 +407,17 @@ fun BottomNavigationBar(
         Triple("设置", Icons.Filled.Settings, 2)
     )
 
+    if (NavStyleState.value == SettingsStore.NAV_STYLE_DOCK) {
+
+        // FlClash 悬浮坞（prism_ui NavigationDock 移植）：自带边距，不用外层 modifier
+        FlClashDock(
+            selected = selectedPage,
+            onSelect = { page -> onPageChange(page) }
+        )
+
+        return
+    }
+
     if (NavStyleState.value == SettingsStore.NAV_STYLE_FLOATING) {
 
         // 无底板：三个按钮各自带一个小胶囊底，直接悬浮在页面上

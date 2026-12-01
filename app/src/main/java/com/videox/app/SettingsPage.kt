@@ -378,6 +378,20 @@ fun SettingsPage() {
                         SettingsStore.NAV_STYLE_SYSTEM
                     )
                 }
+
+                TabPill(
+                    text = "FlClash",
+                    selected = NavStyleState.value ==
+                            SettingsStore.NAV_STYLE_DOCK,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    NavStyleState.value =
+                        SettingsStore.NAV_STYLE_DOCK
+                    SettingsStore.setNavStyle(
+                        context,
+                        SettingsStore.NAV_STYLE_DOCK
+                    )
+                }
             }
 
             if (NavStyleState.value ==

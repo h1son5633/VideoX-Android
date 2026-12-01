@@ -31,6 +31,7 @@ object SettingsStore {
     const val NAV_STYLE_BOARD = 0
     const val NAV_STYLE_FLOATING = 1
     const val NAV_STYLE_SYSTEM = 2
+    const val NAV_STYLE_DOCK = 3
 
     val DefaultNavBoardColor = Color(0xFF202820)
 
@@ -91,8 +92,8 @@ object SettingsStore {
     // ===== 底栏外观 =====
 
     fun navStyle(context: Context): Int {
-        // 默认“跟随系统”：底板颜色随系统深/浅模式（用户 2026-11-06 指定）
-        return prefs(context).getInt(KEY_NAV_STYLE, NAV_STYLE_SYSTEM)
+        // 默认 FlClash 悬浮坞（用户 2026-12-01 指定移植）；已存过选择的用户不受影响
+        return prefs(context).getInt(KEY_NAV_STYLE, NAV_STYLE_DOCK)
     }
 
     fun setNavStyle(context: Context, value: Int) {
