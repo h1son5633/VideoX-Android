@@ -66,9 +66,8 @@ jobs:
           tag_name: v1.3.1
           name: VideoX v1.3.1（Build #${{ github.run_number }}）
           body: |
-            VideoX Android v1.3.1：底栏换上 FlClash 悬浮坞。
-            - 新增 FlClash 式悬浮导航坞并设为默认：胶囊悬浮，选中镜片可按压、拖动、甩动，带弹性果冻物理
-            - 设置 → 底栏外观可切回原来的有底板 / 无底板悬浮 / 跟随系统
+            VideoX Android v1.3.1：底栏新增 FlClash 悬浮坞样式。
+            - 设置 → 底栏外观新增「FlClash」悬浮坞：胶囊悬浮，选中镜片可按压、拖动、甩动，带弹性果冻物理（默认仍为跟随系统）
             构建编号：${{ github.run_number }}
           files: app/build/outputs/apk/release/app-release.apk
           prerelease: false
