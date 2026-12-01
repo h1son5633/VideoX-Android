@@ -92,8 +92,8 @@ object SettingsStore {
     // ===== 底栏外观 =====
 
     fun navStyle(context: Context): Int {
-        // 默认 FlClash 悬浮坞（用户 2026-12-01 指定移植）；已存过选择的用户不受影响
-        return prefs(context).getInt(KEY_NAV_STYLE, NAV_STYLE_DOCK)
+        // 默认“跟随系统”（用户 2026-11-06 定，2026-12-01 重申）；FlClash 坞为可选样式
+        return prefs(context).getInt(KEY_NAV_STYLE, NAV_STYLE_SYSTEM)
     }
 
     fun setNavStyle(context: Context, value: Int) {
