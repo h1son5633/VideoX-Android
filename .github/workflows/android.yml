@@ -1,6 +1,6 @@
 
 name: Android APK Build
-# v1.3.3: dock accent layer becomes full-size clipped overlay (ghosting fix)
+# v1.3.3: dock accent layer becomes full-size clipped overlay (ghosting fix), drawContent explicit receiver
 
 on:
   push:

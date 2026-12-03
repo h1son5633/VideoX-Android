@@ -449,7 +449,9 @@ fun FlClashDock(selected: Int, onSelect: (Int) -> Unit) {
                                         )
                                     )
                                 }
-                                clipPath(path) { drawContent() }
+                                clipPath(path) {
+                                    this@drawWithContent.drawContent()
+                                }
                             }
                     ) {
                         Box(
