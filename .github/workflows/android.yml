@@ -1,6 +1,6 @@
 
 name: Android APK Build
-# v1.3.1: FlClash dock only bottom bar
+# v1.3.3: dock accent layer becomes full-size clipped overlay (ghosting fix)
 
 on:
   push:
@@ -64,12 +64,11 @@ jobs:
       - name: Publish APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.2
-          name: VideoX v1.3.2（Build #${{ github.run_number }}）
+          tag_name: v1.3.3
+          name: VideoX v1.3.3（Build #${{ github.run_number }}）
           body: |
-            VideoX Android v1.3.2：修复 FlClash 悬浮坞的两个问题。
-            - 修复点按某个页签无法跳页的问题（点回第一个页签无反应）
-            - 修复镜片下图标和文字重影、文字被挤成竖排的问题
+            VideoX Android v1.3.3：修复 FlClash 悬浮坞镜片重影。
+            - 镜片下的着色层改为与底栏同尺寸、同原点绘制，只按镜片形状裁剪显示，两层不再错位，镜片里不会再透出隔壁页签的图标和文字
             构建编号：${{ github.run_number }}
           files: app/build/outputs/apk/release/app-release.apk
           prerelease: false

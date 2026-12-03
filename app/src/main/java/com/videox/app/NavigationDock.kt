@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -41,8 +40,16 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -409,22 +416,45 @@ fun FlClashDock(selected: Int, onSelect: (Int) -> Unit) {
                             .background(lensColor)
                     )
                     itemsRow(baseTint)
-                    // Accent copy of the items, visible only through the
-                    // lens and magnified as the lens lifts.
+                    // Accent copy of the items, revealed only where the
+                    // lens covers it. Like the Flutter original (a
+                    // full-size stack child clipped by the lens path), the
+                    // copy is laid out exactly like the base row — same
+                    // size, same origin — and clipped to the lens shape
+                    // when drawn, so the two copies cannot drift apart.
+                    // (v1.3.2 nested a full-size row translated by
+                    // -lensLeft inside a lens-sized clip box; on device
+                    // that rendered the accent copy one cell off, showing
+                    // the neighbouring tab inside the lens.)
                     Box(
                         modifier = Modifier
-                            .offset(x = lensLeft, y = lensTop)
-                            .size(lensW, lensH)
-                            .clip(CircleShape)
+                            .fillMaxSize()
+                            .drawWithContent {
+                                val path = Path().apply {
+                                    addRoundRect(
+                                        RoundRect(
+                                            rect = Rect(
+                                                offset = Offset(
+                                                    lensLeft.toPx(),
+                                                    lensTop.toPx()
+                                                ),
+                                                size = Size(
+                                                    lensW.toPx(),
+                                                    lensH.toPx()
+                                                )
+                                            ),
+                                            cornerRadius = CornerRadius(
+                                                lensH.toPx() / 2f
+                                            )
+                                        )
+                                    )
+                                }
+                                clipPath(path) { drawContent() }
+                            }
                     ) {
                         Box(
                             modifier = Modifier
-                                .offset(x = -lensLeft, y = -lensTop)
-                                // requiredSize, not size: as a child of the
-                                // lens-sized box, a plain size() would be
-                                // coerced down to the lens width and squash
-                                // the row (ghosting / wrapped labels).
-                                .requiredSize(barWidth, 62.dp)
+                                .fillMaxSize()
                                 .graphicsLayer {
                                     scaleX = 1f + 0.16f * liftNow
                                     scaleY = 1f + 0.16f * liftNow
