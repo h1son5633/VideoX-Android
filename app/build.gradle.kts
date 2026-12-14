@@ -12,8 +12,8 @@ android {
         applicationId = "com.videox.app"
         minSdk = 23
         targetSdk = 35
-        versionCode = 134
-        versionName = "1.3.4"
+        versionCode = 135
+        versionName = "1.3.5"
         // 底栏图标等新依赖让方法数超过单 dex 的 64K 上限，开启多 dex
         // （minSdk 23，系统原生支持，无需额外 multidex 库）
         multiDexEnabled = true
@@ -37,7 +37,12 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
             if (keystorePath != null) {
                 signingConfig = signingConfigs.getByName("fixed")
             }
