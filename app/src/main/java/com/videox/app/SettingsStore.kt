@@ -81,13 +81,24 @@ object SettingsStore {
 
     // ===== 解析接口 =====
 
-    // 解析接口编号：1 = 接口一（推荐），2 = 接口二，3 = 接口三
+    // 解析接口编号：2 = 接口二 bugpk（推荐，2026-12-15 实测最快），
+    // 3 = 接口三 wind-video（次选），1 = 接口一 odysphere（兜底），
+    // 4 = 接口四 dytool（最后兜底，较慢）
+    // 原接口三 xingzhige 已失效，v1.3.4 起编号 3 改指 wind-video；
+    // 老版本存下的 3 会直接对应新接口三，可接受
     const val PARSE_API_1 = 1
     const val PARSE_API_2 = 2
     const val PARSE_API_3 = 3
+    const val PARSE_API_4 = 4
 
     fun parseApi(context: Context): Int {
-        return prefs(context).getInt(KEY_PARSE_API, PARSE_API_1)
+        val stored = prefs(context).getInt(KEY_PARSE_API, PARSE_API_2)
+        // 兼容旧设置：1/2/3/4 原样返回，非法值落到接口二
+        return if (stored in PARSE_API_1..PARSE_API_4) {
+            stored
+        } else {
+            PARSE_API_2
+        }
     }
 
     fun setParseApi(context: Context, value: Int) {

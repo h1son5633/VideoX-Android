@@ -70,7 +70,7 @@ internal val AccentColorState =
 
 // 当前选中的解析接口（启动时从 SettingsStore 恢复，设置页修改时同步更新）
 internal val ParseApiState =
-    mutableStateOf(SettingsStore.PARSE_API_1)
+    mutableStateOf(SettingsStore.PARSE_API_2)
 
 internal val TextMain: Color
     get() = if (AppDarkState.value) {

@@ -352,19 +352,24 @@ fun SettingsPage() {
 
             val parseApiOptions = listOf(
                 Triple(
-                    SettingsStore.PARSE_API_1,
-                    "接口一（推荐）",
-                    "抖音、B站、动图全支持"
-                ),
-                Triple(
                     SettingsStore.PARSE_API_2,
-                    "接口二",
-                    "抖音、B站、动图全支持，备用线路"
+                    "接口二（推荐）",
+                    "抖音、B站、动图全支持，速度最快"
                 ),
                 Triple(
                     SettingsStore.PARSE_API_3,
                     "接口三",
-                    "仅抖音，速度快；动图只给静态图，B站自动切接口一"
+                    "仅抖音，动图全支持；B站自动切接口二"
+                ),
+                Triple(
+                    SettingsStore.PARSE_API_1,
+                    "接口一",
+                    "抖音、B站、动图全支持，备用线路"
+                ),
+                Triple(
+                    SettingsStore.PARSE_API_4,
+                    "接口四",
+                    "仅抖音，备用线路，较慢；动图只给静态图"
                 )
             )
 
@@ -451,9 +456,10 @@ fun SettingsPage() {
                                 mutableMapOf<Int, Long?>()
 
                             listOf(
-                                SettingsStore.PARSE_API_1,
                                 SettingsStore.PARSE_API_2,
-                                SettingsStore.PARSE_API_3
+                                SettingsStore.PARSE_API_3,
+                                SettingsStore.PARSE_API_1,
+                                SettingsStore.PARSE_API_4
                             ).forEach { api ->
 
                                 results[api] =
@@ -480,7 +486,7 @@ fun SettingsPage() {
             Spacer(Modifier.height(6.dp))
 
             Text(
-                "依次实测三个接口解析同一条样例链接的耗时，结果显示在各接口下方",
+                "依次实测四个接口解析同一条样例链接的耗时，结果显示在各接口下方",
                 color = TextMuted,
                 fontSize = 12.sp
             )

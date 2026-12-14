@@ -1918,10 +1918,14 @@ data class ParseOutcome(
 )
 
 // 请求解析接口（2026-11-06 逐家实测，2026-11-09 改为自动换接口）：
-// 接口一 odysphere：抖音/B站/动图全支持，默认推荐；不支持抖音图文笔记（note）
-// 接口二 bugpk：返回结构与接口一相同，抖音/B站/动图/图文笔记全支持
-// 接口三 xingzhige：仅抖音、速度快，但动图只返回静态图，返回结构不同需适配；
-// 同样不支持图文笔记
+// 接口二 bugpk：抖音/B站/动图/图文笔记全支持；2026-12-15 实测最快（约 3s），
+// 提为首选兼默认
+// 接口三 wind-video：仅抖音，动图全支持；同日实测普通视频约 2s、
+// 动图帖约 7s，作次选（个人演示站有限流，不放首选高频打）
+// 接口一 odysphere：抖音/B站/动图全支持，不支持抖音图文笔记（note）；
+// 同日实测明显变慢（5.6-17.9s），降为兜底
+// 接口四 dytool：仅抖音，动图只给静态图；同日实测最慢约 19s，放最后兜底
+// 原接口三 xingzhige 已失效（源异常），v1.3.4 下线，编号 3 改指 wind-video
 // 形态（用户 2026-11-09 定）：每条链接自动选接口——用户选定的接口第一顺位，
 // 失败（报错、网络异常、或返回空壳）自动顺延到下一个接口重试，不再手动切换。
 suspend fun parseShare(
@@ -1930,7 +1934,7 @@ suspend fun parseShare(
     apiId: Int
 ): ParseOutcome {
 
-    // Instagram 走独立接口（见 parseInstagram），不参与接口一/二/三的轮换
+    // Instagram 走独立接口（见 parseInstagram），不参与四个接口的轮换
     if (platform == "instagram") {
 
         return parseInstagram(inputUrl, apiId)
@@ -1947,19 +1951,20 @@ suspend fun parseShare(
         "douyin"
     }
 
-    // 候选顺序：选定接口第一顺位，其余按一→二→三补齐；
-    // 接口三不支持 B 站，B 站候选只有一、二
+    // 候选顺序：选定接口第一顺位，其余按二→三→一→四补齐；
+    // 接口三、四仅抖音，B 站候选只有二、一
     val allApis =
         if (platform == "bilibili") {
             listOf(
-                SettingsStore.PARSE_API_1,
-                SettingsStore.PARSE_API_2
+                SettingsStore.PARSE_API_2,
+                SettingsStore.PARSE_API_1
             )
         } else {
             listOf(
-                SettingsStore.PARSE_API_1,
                 SettingsStore.PARSE_API_2,
-                SettingsStore.PARSE_API_3
+                SettingsStore.PARSE_API_3,
+                SettingsStore.PARSE_API_1,
+                SettingsStore.PARSE_API_4
             )
         }
 
@@ -1977,23 +1982,22 @@ suspend fun parseShare(
             val json = fetchParseForApi(
                 candidate,
                 endpoint,
-                encodedUrl
+                encodedUrl,
+                inputUrl.trim()
             )
 
             if (isParseSuccess(json)) {
 
-                val notice =
-                    when {
+                val notice = when {
 
-                        candidate != candidates.first() ->
-                            "接口${apiName(candidates.first())}解析失败，已自动切换接口${apiName(candidate)}"
+                    candidate != candidates.first() ->
+                        "接口${apiName(candidates.first())}解析失败，已自动切换接口${apiName(candidate)}"
 
-                        apiId == SettingsStore.PARSE_API_3 &&
-                                platform == "bilibili" ->
-                            "接口三不支持 B 站，已自动用接口一解析"
+                    apiId !in allApis ->
+                        "接口${apiName(apiId)}不支持 B 站，已自动用接口${apiName(candidate)}解析"
 
-                        else -> ""
-                    }
+                    else -> ""
+                }
 
                 return ParseOutcome(json, candidate, notice)
             }
@@ -2016,7 +2020,7 @@ suspend fun parseShare(
     throw lastError ?: Exception("所有解析接口都请求失败")
 }
 
-// Instagram 解析（2026-11-25 实测）：现有接口一/二/三都不支持 IG，
+// Instagram 解析（2026-11-25 实测）：现有四个接口都不支持 IG，
 // 官方网页接口未登录已被封；可用的是 anon-tweet 的公开只读接口
 // GET https://anon-tweet.chilfish.top/api/ig/get/{shortcode}
 // 返回 JSON 数组：帖子对象含 username/fullname/description/avatar_url，
@@ -2219,10 +2223,13 @@ private suspend fun fetchInstagramPosts(
 }
 
 // 单个接口的请求分发（原 parseShare 的分发逻辑）
+// 接口一、二是 GET 带 url 参数（用 encodedUrl）；接口三、四是 POST，
+// 请求体里放原始链接（用 rawUrl）
 private suspend fun fetchParseForApi(
     apiId: Int,
     endpoint: String,
-    encodedUrl: String
+    encodedUrl: String,
+    rawUrl: String
 ): JSONObject {
 
     return when (apiId) {
@@ -2231,9 +2238,24 @@ private suspend fun fetchParseForApi(
             "https://api.bugpk.com/api/$endpoint?url=$encodedUrl"
         )
 
-        SettingsStore.PARSE_API_3 -> adaptXingzhige(
-            fetchParseJson(
-                "https://api.xingzhige.com/API/douyin/?url=$encodedUrl"
+        // 接口三 wind-video：POST form，须带 Origin 头（无 Origin 曾被断）
+        SettingsStore.PARSE_API_3 -> adaptWind(
+            fetchParseJsonPost(
+                apiUrl = "https://api.wind-video.ccwu.cc/api/parse",
+                body = "url=$encodedUrl",
+                contentType = "application/x-www-form-urlencoded",
+                origin = "https://wind-video.ccwu.cc"
+            )
+        )
+
+        // 接口四 dytool：POST JSON，链接放 text 字段
+        SettingsStore.PARSE_API_4 -> adaptDytool(
+            fetchParseJsonPost(
+                apiUrl = "https://dytool.cc.cd/api/parse?full=1",
+                body = JSONObject()
+                    .put("text", rawUrl)
+                    .toString(),
+                contentType = "application/json"
             )
         )
 
@@ -2241,6 +2263,273 @@ private suspend fun fetchParseForApi(
             "https://api.odysphere.tech/jiexi/$endpoint?url=$encodedUrl"
         )
     }
+}
+
+// 接口三 wind-video（2026-12-15 实测）：仅抖音，动图全支持，返回结构不同需适配
+// 成功：{success:true, data:{mediaType:"video"/"image", videoUrl, title,
+// author（字符串）, cover, musicUrl, musicTitle,
+// images:[{url, livePhotoUrl}]}}
+private fun adaptWind(raw: JSONObject): JSONObject {
+
+    if (!raw.optBoolean("success", false)) {
+
+        return JSONObject()
+            .put("code", -1)
+            .put(
+                "msg",
+                raw.optString("message", "")
+                    .ifBlank { raw.optString("msg", "") }
+                    .ifBlank { "接口三解析失败" }
+            )
+    }
+
+    val data = raw.optJSONObject("data")
+        ?: return JSONObject()
+            .put("code", -1)
+            .put("msg", "接口三返回数据为空")
+
+    val images = JSONArray()
+
+    val livePhoto = JSONArray()
+
+    val rawImages = data.optJSONArray("images")
+
+    if (rawImages != null) {
+
+        for (i in 0 until rawImages.length()) {
+
+            val item = rawImages.optJSONObject(i) ?: continue
+
+            val img = cleanJsonString(item.optString("url", ""))
+
+            if (!img.startsWith("http")) {
+                continue
+            }
+
+            images.put(img)
+
+            val live = cleanJsonString(
+                item.optString("livePhotoUrl", "")
+            )
+
+            if (live.startsWith("http")) {
+
+                livePhoto.put(
+                    JSONObject()
+                        .put("image", img)
+                        .put("video", live)
+                )
+            }
+        }
+    }
+
+    var videoUrl = cleanJsonString(data.optString("videoUrl", ""))
+
+    if (!videoUrl.startsWith("http")) {
+
+        // 主直链缺失时用备选直链的第一条
+        val alternatives = data.optJSONArray("videoUrlAlternatives")
+
+        if (alternatives != null && alternatives.length() > 0) {
+
+            videoUrl = cleanJsonString(alternatives.optString(0, ""))
+        }
+    }
+
+    val adapted = JSONObject()
+
+    adapted.put("title", data.optString("title", ""))
+
+    adapted.put("desc", data.optString("title", ""))
+
+    adapted.put(
+        "author",
+        JSONObject().put("name", data.optString("author", ""))
+    )
+
+    adapted.put("cover", data.optString("cover", ""))
+
+    adapted.put("url", videoUrl)
+
+    adapted.put(
+        "type",
+        when {
+
+            videoUrl.startsWith("http") -> "video"
+
+            livePhoto.length() > 0 -> "live"
+
+            else -> "image"
+        }
+    )
+
+    adapted.put("images", images)
+
+    adapted.put("live_photo", livePhoto)
+
+    val musicUrl = cleanJsonString(data.optString("musicUrl", ""))
+
+    if (musicUrl.isNotBlank()) {
+
+        adapted.put(
+            "music",
+            JSONObject()
+                .put("title", data.optString("musicTitle", ""))
+                .put("author", "")
+                .put("url", musicUrl)
+        )
+    }
+
+    return JSONObject()
+        .put("code", 200)
+        .put("data", adapted)
+}
+
+// 接口四 dytool（2026-12-15 实测）：仅抖音，动图只给静态图，返回结构不同需适配
+// 成功：{data:{type:"video"/"images", desc, author:{nickname, avatar},
+// cover:{url}, music:{title, author, url},
+// video:{default_url, qualities:[{url, watermark}]}, images:[{url}]}}
+// 注意图文/动图帖的 video.default_url 装的是音乐直链，不能当视频用，
+// 只有 type=video 时才取视频地址
+private fun adaptDytool(raw: JSONObject): JSONObject {
+
+    val data = raw.optJSONObject("data")
+        ?: return JSONObject()
+            .put(
+                "code",
+                raw.optInt("code", -1).let { if (it == 200) -1 else it }
+            )
+            .put(
+                "msg",
+                raw.optString("msg", "")
+                    .ifBlank { raw.optString("message", "") }
+                    .ifBlank { "接口四返回数据为空" }
+            )
+
+    val isVideo = data.optString("type", "") == "video"
+
+    var videoUrl = ""
+
+    if (isVideo) {
+
+        val video = data.optJSONObject("video")
+
+        // 优先取无水印档（qualities 按清晰度降序，第一条无水印即最高清；
+        // watermark 实测是字符串 "False"，也兼容布尔值）
+        val qualities = video?.optJSONArray("qualities")
+
+        if (qualities != null) {
+
+            for (i in 0 until qualities.length()) {
+
+                val item = qualities.optJSONObject(i) ?: continue
+
+                val watermark = item.opt("watermark")
+                    ?.toString()
+                    ?: ""
+
+                val url = cleanJsonString(item.optString("url", ""))
+
+                if (watermark.equals("false", ignoreCase = true) &&
+                    url.startsWith("http")
+                ) {
+
+                    videoUrl = url
+
+                    break
+                }
+            }
+        }
+
+        if (videoUrl.isEmpty()) {
+
+            videoUrl = cleanJsonString(
+                video?.optString("default_url", "") ?: ""
+            )
+        }
+    }
+
+    val images = JSONArray()
+
+    val rawImages = data.optJSONArray("images")
+
+    if (rawImages != null) {
+
+        for (i in 0 until rawImages.length()) {
+
+            val img = cleanJsonString(
+                rawImages.optJSONObject(i)?.optString("url", "") ?: ""
+            )
+
+            if (img.startsWith("http")) {
+                images.put(img)
+            }
+        }
+    }
+
+    val desc = data.optString("desc", "")
+
+    val adapted = JSONObject()
+
+    adapted.put(
+        "title",
+        desc.lineSequence().firstOrNull()?.take(60) ?: ""
+    )
+
+    adapted.put("desc", desc)
+
+    adapted.put(
+        "author",
+        JSONObject()
+            .put(
+                "name",
+                data.optJSONObject("author")
+                    ?.optString("nickname", "")
+                    ?: ""
+            )
+            .put(
+                "avatar",
+                data.optJSONObject("author")
+                    ?.optString("avatar", "")
+                    ?: ""
+            )
+    )
+
+    adapted.put(
+        "cover",
+        data.optJSONObject("cover")?.optString("url", "") ?: ""
+    )
+
+    adapted.put("url", videoUrl)
+
+    adapted.put(
+        "type",
+        if (isVideo) { "video" } else { "image" }
+    )
+
+    adapted.put("images", images)
+
+    // dytool 不给动图视频，live_photo 置空（界面按静态图集处理）
+    adapted.put("live_photo", JSONArray())
+
+    val music = data.optJSONObject("music")
+
+    val musicUrl = cleanJsonString(music?.optString("url", "") ?: "")
+
+    if (musicUrl.isNotBlank()) {
+
+        adapted.put(
+            "music",
+            JSONObject()
+                .put("title", music?.optString("title", "") ?: "")
+                .put("author", music?.optString("author", "") ?: "")
+                .put("url", musicUrl)
+        )
+    }
+
+    return JSONObject()
+        .put("code", 200)
+        .put("data", adapted)
 }
 
 // 判定一次解析是否真的拿到了可下载内容：code=200 且 data 里有视频直链、
@@ -2281,6 +2570,8 @@ private fun apiName(apiId: Int): String {
 
         SettingsStore.PARSE_API_3 -> "三"
 
+        SettingsStore.PARSE_API_4 -> "四"
+
         else -> "一"
     }
 }
@@ -2302,7 +2593,12 @@ suspend fun measureParseApiLatencyMs(apiId: Int): Long? {
 
     return try {
 
-        fetchParseForApi(apiId, "douyin", encodedUrl)
+        fetchParseForApi(
+            apiId,
+            "douyin",
+            encodedUrl,
+            SPEED_TEST_SAMPLE_URL
+        )
 
         (System.nanoTime() - start) / 1_000_000
 
@@ -2325,97 +2621,6 @@ fun cleanJsonString(raw: String): String {
     } else {
         value
     }
-}
-
-// 把接口三（xingzhige）的返回适配成与接口一相同的结构：
-// 成功 code=0，字段在 data.item / data.author 下；失败原样透传 code 与 msg
-private fun adaptXingzhige(raw: JSONObject): JSONObject {
-
-    if (raw.optInt("code", -1) != 0) {
-
-        return JSONObject()
-            .put("code", raw.optInt("code", -1))
-            .put("msg", raw.optString("msg", "未知错误"))
-    }
-
-    val data = raw.optJSONObject("data")
-        ?: return JSONObject()
-            .put("code", -1)
-            .put("msg", "接口三返回数据为空")
-
-    val item = data.optJSONObject("item")
-        ?: return JSONObject()
-            .put("code", -1)
-            .put("msg", "接口三返回数据为空")
-
-    val typeCn = data.optJSONObject("jx")
-        ?.optString("type", "")
-        ?: ""
-
-    val adapted = JSONObject()
-
-    adapted.put(
-        "title",
-        item.optString("title", "")
-    )
-
-    adapted.put(
-        "desc",
-        item.optString("title", "")
-    )
-
-    adapted.put(
-        "author",
-        JSONObject().put(
-            "name",
-            data.optJSONObject("author")
-                ?.optString("name", "")
-                ?: ""
-        )
-    )
-
-    adapted.put(
-        "cover",
-        item.optString("cover", "")
-    )
-
-    adapted.put(
-        "url",
-        item.optString("url", "")
-    )
-
-    adapted.put(
-        "type",
-        if (typeCn == "图集") {
-            "image"
-        } else {
-            "video"
-        }
-    )
-
-    val images = item.optJSONArray("images")
-
-    if (images != null) {
-        adapted.put("images", images)
-    }
-
-    // 对方的音乐字段名就拼作 muisic（原文如此），值是音频直链
-    val musicUrl = item.optString("muisic", "")
-
-    if (musicUrl.isNotBlank()) {
-
-        adapted.put(
-            "music",
-            JSONObject()
-                .put("title", "")
-                .put("author", "")
-                .put("url", musicUrl)
-        )
-    }
-
-    return JSONObject()
-        .put("code", 200)
-        .put("data", adapted)
 }
 
 // GET 一个解析接口并把响应解析为 JSON（各接口共用的请求与校验逻辑）
@@ -2443,6 +2648,93 @@ private suspend fun fetchParseJson(
                 "Accept",
                 "application/json"
             )
+
+            val status = connection.responseCode
+
+            val stream = if (status in 200..299) {
+                connection.inputStream
+            } else {
+                connection.errorStream
+            }
+
+            val response = stream
+                ?.bufferedReader()
+                ?.use { it.readText() }
+                ?: throw Exception(
+                    "服务器没有返回内容，HTTP $status"
+                )
+
+            if (status !in 200..299) {
+
+                throw Exception(
+                    "接口 HTTP $status：${response.take(300)}"
+                )
+            }
+
+            val cleanResponse = response
+                .removePrefix("\uFEFF")
+                .trim()
+
+            if (!cleanResponse.startsWith("{")) {
+
+                throw Exception(
+                    "接口返回的不是 JSON：${cleanResponse.take(200)}"
+                )
+            }
+
+            JSONObject(cleanResponse)
+
+        } finally {
+
+            connection.disconnect()
+        }
+    }
+}
+
+// POST 一个解析接口并把响应解析为 JSON（接口三、四用，超时与 GET 版一致：
+// dytool 实测最慢约 19s，在 30s 读超时内，不会拖死轮换）
+private suspend fun fetchParseJsonPost(
+    apiUrl: String,
+    body: String,
+    contentType: String,
+    origin: String? = null
+): JSONObject {
+
+    return withContext(Dispatchers.IO) {
+
+        val connection = URL(apiUrl)
+            .openConnection() as HttpURLConnection
+
+        try {
+
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 20000
+            connection.readTimeout = 30000
+            connection.doOutput = true
+
+            connection.setRequestProperty(
+                "User-Agent",
+                "Mozilla/5.0"
+            )
+
+            connection.setRequestProperty(
+                "Accept",
+                "application/json"
+            )
+
+            connection.setRequestProperty(
+                "Content-Type",
+                contentType
+            )
+
+            if (origin != null) {
+
+                connection.setRequestProperty("Origin", origin)
+            }
+
+            connection.outputStream.use { output ->
+                output.write(body.toByteArray(Charsets.UTF_8))
+            }
 
             val status = connection.responseCode
 
