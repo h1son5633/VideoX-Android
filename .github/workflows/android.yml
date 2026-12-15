@@ -1,6 +1,6 @@
 
 name: Android APK Build
-# v1.3.5: enable R8 minify + resource shrinking, no functional changes
+# v1.3.6: add avatar library page (floating button entry, seven categories)
 
 on:
   push:
@@ -64,10 +64,11 @@ jobs:
       - name: Publish APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.5
-          name: VideoX v1.3.5（Build #${{ github.run_number }}）
+          tag_name: v1.3.6
+          name: VideoX v1.3.6（Build #${{ github.run_number }}）
           body: |
-            VideoX Android v1.3.5：开启代码混淆与资源压缩，包体积大幅减小，功能不变。
+            VideoX Android v1.3.6：新增头像库，右下角悬浮按钮展开进入。
+            头像库七个分类：情侣、动漫女、动漫男、真人女、真人男、真人高清、抽象；网格浏览、大图预览、保存到相册。
             构建编号：${{ github.run_number }}
           files: app/build/outputs/apk/release/app-release.apk
           prerelease: false

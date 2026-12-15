@@ -245,6 +245,10 @@ fun VideoXApp(sharedText: String) {
                             )
                         )
                 )
+
+                // 头像库：右下角悬浮按钮（导航栏上方）+ 展开页面，
+                // 在内容区内，不碰底栏 dock
+                AvatarLibraryHost()
             }
         }
 
