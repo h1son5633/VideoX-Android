@@ -162,17 +162,12 @@ fun downloadVideo(
 
 // 提交一个图片下载任务（标题统一带 VideoX - 前缀，下载记录页靠它识别）
 // 会读取设置：仅 Wi-Fi 下载、默认保存到相册；成功返回 true
-// userAgent/referer 默认是抖音图集用的浏览器 UA + 抖音 Referer；
-// 头像库保存时传入自定义 UA 且 referer 传 null（不带 Referer）
 fun enqueueImageDownload(
     context: Context,
     manager: DownloadManager,
     imageUrl: String,
     displayTitle: String,
-    fileName: String,
-    userAgent: String =
-        "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36",
-    referer: String? = "https://www.douyin.com/"
+    fileName: String
 ): Boolean {
 
     return try {
@@ -221,16 +216,13 @@ fun enqueueImageDownload(
 
         request.addRequestHeader(
             "User-Agent",
-            userAgent
+            "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36"
         )
 
-        if (referer != null) {
-
-            request.addRequestHeader(
-                "Referer",
-                referer
-            )
-        }
+        request.addRequestHeader(
+            "Referer",
+            "https://www.douyin.com/"
+        )
 
         manager.enqueue(request)
 
